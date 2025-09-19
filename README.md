@@ -48,6 +48,7 @@ This project provides a lightweight Linux server monitoring tool that publishes 
 | DISABLE_CPU_SENSOR      | Disable CPU sensors (0/1, true/false/yes)                        | 1                              |
 | DISABLE_MEMORY_SENSOR   | Disable memory sensors (0/1, true/false/yes)                     | 1                              |
 | DISABLE_DISK_SENSOR     | Disable disk sensors (0/1, true/false/yes)                       | 1                              |
+| DISABLE_UPTIME_SENSOR   | Disable uptime sensor (0/1, true/false/yes)                      | 1                              |
 | CPU_WARN_THRESHOLD      | CPU usage warning threshold (%) (default: 90)                     | 90                             |
 | MEMORY_WARN_THRESHOLD   | Memory usage warning threshold (%) (default: 90)                  | 90                             |
 | DISK_WARN_THRESHOLD     | Disk usage warning threshold (%) (default: 90)                    | 90                             |
@@ -101,6 +102,7 @@ services:
       # - DISABLE_CPU_SENSOR=1
       # - DISABLE_MEMORY_SENSOR=1
       # - DISABLE_DISK_SENSOR=1
+      # - DISABLE_UPTIME_SENSOR=1
     volumes:
       - /:/main:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro # DOCKER MONITORING

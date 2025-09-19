@@ -1,47 +1,4 @@
 #!/usr/bin/env python3
-"""
-linux_server_monitor.py
-
-Monitors CPU, memory and specified disks. Optionally polls MySQL replication status.
-Publishes states to MQTT using ha-mqtt-discoverable so Home Assistant auto-discovers sensors.
-
-All settings are read from environment variables so the script can run in Docker.
-
-Dependencies:
-    pip install psutil ha-mqtt-discoverable pymysql docker
-
-Environment variables (examples):
-    DEVICE_NAME=my-server
-    POLL_INTERVAL=10
-
-    # MQTT (required)
-    MQTT_HOST=mqtt.example.local
-    MQTT_PORT=1883
-    MQTT_USERNAME=user
-    MQTT_PASSWORD=pass
-    MQTT_CLIENT_ID=server-monitor-01
-    MQTT_PREFIX=homeassistant
-
-    # Disks: comma-separated list of mount points OR device names (e.g. '/', '/var', 'sda1')
-    DISKS=/, /var
-
-    # Services: comma-separated list of systemd service names (e.g. 'nginx, ssh, docker')
-    SERVICES=nginx, docker
-
-    # Docker containers: comma-separated list of container names (e.g. 'homeassistant, nodered')
-    DOCKER_CONTAINERS=homeassistant, nodered
-
-    # MySQL (optional)
-    MYSQL_HOST=127.0.0.1
-    MYSQL_PORT=3306
-    MYSQL_USER=replica_user
-    MYSQL_PASSWORD=secret
-
-Run:
-    python linux_server_monitor.py
-
-"""
-
 import os
 import time
 import logging
@@ -106,10 +63,12 @@ SERVICES_LIST = [s.strip() for s in SERVICES_RAW.split(",") if s.strip()] if SER
 DOCKER_CONTAINERS_RAW = ENV.get("DOCKER_CONTAINERS", "")
 DOCKER_CONTAINERS_LIST = [c.strip() for c in DOCKER_CONTAINERS_RAW.split(",") if c.strip()] if DOCKER_CONTAINERS_RAW else []
 
+
 # Sensor enable/disable flags (default: enabled)
 DISABLE_CPU_SENSOR = ENV.get("DISABLE_CPU_SENSOR", "0").lower() in ("1", "true", "yes")
 DISABLE_MEMORY_SENSOR = ENV.get("DISABLE_MEMORY_SENSOR", "0").lower() in ("1", "true", "yes")
 DISABLE_DISK_SENSOR = ENV.get("DISABLE_DISK_SENSOR", "0").lower() in ("1", "true", "yes")
+DISABLE_UPTIME_SENSOR = ENV.get("DISABLE_UPTIME_SENSOR", "0").lower() in ("1", "true", "yes")
 
 # Thresholds for warnings (can be set via environment variables)
 CPU_WARN_THRESHOLD = float(ENV.get("CPU_WARN_THRESHOLD", "90"))  # percent
@@ -287,6 +246,16 @@ def create_sensors(device_info, disk_mounts):
         mem_warn_settings = Settings(mqtt=mqtt_settings, entity=mem_warn_info)
         sensors["memory_warning"] = BinarySensor(mem_warn_settings)
 
+    # Uptime sensor (formatted string)
+    if not DISABLE_UPTIME_SENSOR:
+        uptime_info = SensorInfo(
+            name=f"{DEVICE_NAME} Uptime",
+            unique_id=f"{DEVICE_NAME}_uptime",
+            device=device_info
+        )
+        uptime_settings = Settings(mqtt=mqtt_settings, entity=uptime_info)
+        sensors["uptime"] = Sensor(uptime_settings)
+
     # Disk sensors
     if not DISABLE_DISK_SENSOR:
         for d in disk_mounts:
@@ -401,6 +370,7 @@ def main():
 
 
 
+
     def publish_all():
         # CPU
         if not DISABLE_CPU_SENSOR:
@@ -421,6 +391,17 @@ def main():
                 sensors["memory_warning"].update_state(mem_val >= MEMORY_WARN_THRESHOLD)
             except Exception as e:
                 LOG.warning("Failed to read memory: %s", e)
+
+        # Uptime
+        if not DISABLE_UPTIME_SENSOR:
+            try:
+                uptime_seconds = int(time.time() - psutil.boot_time())
+                hours = uptime_seconds // 3600
+                minutes = (uptime_seconds % 3600) // 60
+                uptime_str = f"{hours}h {minutes}m"
+                sensors["uptime"].set_state(uptime_str)
+            except Exception as e:
+                LOG.warning("Failed to read uptime: %s", e)
 
         # Disks, Services, Containers
         for key, info in list(sensors.items()):
